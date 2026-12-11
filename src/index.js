@@ -1057,6 +1057,20 @@ function parseOpenAiProvider({ apiKey, apiUrl, model, inputNames }) {
   return { apiKey: key, apiUrl: url.toString(), model: providerModel };
 }
 
+function parsePrimaryApiUrl(value) {
+  const configured = (value || '').trim();
+  if (!configured) return undefined;
+  let url;
+  try {
+    url = new URL(configured);
+  } catch {
+    throw new Error('ZAI_API_URL must be an https URL without username/password credentials or a fragment.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || url.hash)
+    throw new Error('ZAI_API_URL must be an https URL without username/password credentials or a fragment.');
+  return url.toString();
+}
+
 // Reviews the chunks Z.ai cannot.
 function parseFallbackProvider({ apiKey, apiUrl, model }) {
   return parseOpenAiProvider({
@@ -1609,6 +1623,7 @@ async function run() {
     reasoningEffort,
     maxOutputTokens,
     requestTimeoutMs: requestTimeoutSeconds * 1000,
+    endpoint: parsePrimaryApiUrl(core.getInput('ZAI_API_URL')),
   };
   const fallbackApiKey = core.getInput('FALLBACK_API_KEY');
   if (fallbackApiKey.trim()) {
@@ -2017,6 +2032,7 @@ module.exports = {
   decorateChunkReview,
   reviewOneChunk,
   parseFallbackProvider,
+  parsePrimaryApiUrl,
   parseFastProvider,
   reviewChunkWithFallbacks,
   nextPrimaryUnavailable,

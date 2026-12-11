@@ -2,8 +2,12 @@ name: "Z.ai Code Review"
 description: "AI-powered code review using Z.ai models"
 inputs:
   ZAI_API_KEY:
-    description: "Z.ai API key"
+    description: "API key for the primary review endpoint"
     required: true
+  ZAI_API_URL:
+    description: "Optional https Chat Completions URL for the primary review endpoint; defaults to Z.ai"
+    required: false
+    default: ""
   ZAI_MODEL:
     description: "Z.ai AI model (the deep tier when ZAI_MODEL_FAST is set)"
     required: false
