@@ -10,6 +10,7 @@ afterEach(() => {
 const {
   buildModelRoutingNotice,
   callZaiApi,
+  parsePrimaryApiUrl,
   parseFallbackProvider,
   parseFastProvider,
   reviewChunkWithFallbacks,
@@ -22,6 +23,22 @@ const FALLBACK = {
   apiUrl: 'https://token-plan-sgp.xiaomimimo.com/v1/chat/completions',
   model: 'mimo-v2.6-pro',
 };
+
+describe('parsePrimaryApiUrl', () => {
+  test('uses Z.ai by default and accepts a GoodPrompt Chat endpoint', () => {
+    expect(parsePrimaryApiUrl('')).toBeUndefined();
+    expect(parsePrimaryApiUrl(' https://prompt.goodvantage.cloud/v1/chat/completions '))
+      .toBe('https://prompt.goodvantage.cloud/v1/chat/completions');
+  });
+
+  test.each([
+    'http://prompt.goodvantage.cloud/v1/chat/completions',
+    'https://user:secret@prompt.goodvantage.cloud/v1/chat/completions',
+    'not-a-url',
+  ])('rejects an unsafe primary endpoint: %s', (url) => {
+    expect(() => parsePrimaryApiUrl(url)).toThrow('ZAI_API_URL must be an https URL without embedded credentials');
+  });
+});
 
 function httpError(statusCode) {
   const error = new Error(`Z.ai API: HTTP ${statusCode}.`);

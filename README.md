@@ -275,6 +275,31 @@ Two safety nets sit on top:
 - **Rate-limit fallback**: a chunk routed to the deep model that exhausts its
   retries with HTTP 429 retries once on the fast tier instead of failing.
 
+### Primary endpoint and GoodPrompt aliases
+
+`ZAI_API_URL` can point the primary review requests at an HTTPS
+OpenAI-compatible Chat Completions endpoint. When it is empty, the action uses
+Z.ai as before. The configured URL must not contain embedded credentials.
+
+To keep model routing in GoodPrompt, create two enabled virtual models there,
+for example `review-initial` and `review-deep`, and give the reviewer a
+GoodPrompt API key. Configure each repository once:
+
+Use an action commit that includes the `ZAI_API_URL` input when pinning `uses`.
+
+```yaml
+          ZAI_API_KEY: ${{ secrets.GOODPROMPT_API_KEY }}
+          ZAI_API_URL: https://prompt.goodvantage.cloud/v1/chat/completions
+          ZAI_MODEL: review-deep
+          ZAI_MODEL_FAST: review-initial
+```
+
+Both tiers then use their GoodPrompt aliases. Change the aliases' routes in
+GoodPrompt to change providers without editing the workflow. The action only
+sends `reasoning_effort` for recognized upstream model names, so virtual
+aliases use each selected provider's default reasoning setting. Keep the
+GoodPrompt API key in a repository secret.
+
 ### Fallback provider
 
 Set `FALLBACK_API_KEY`, `FALLBACK_API_URL` and `FALLBACK_MODEL` to an
@@ -353,6 +378,7 @@ For small PRs, all changes are sent in a single streaming API request. Larger PR
 
 | Variable | Example | Description |
 |----------|---------|-------------|
+| `ZAI_API_URL` | `https://prompt.goodvantage.cloud/v1/chat/completions` | Optional HTTPS Chat Completions endpoint for primary reviews; empty uses Z.ai. Keep the matching API key in a secret. |
 | `ZAI_MODEL` | `glm-5.3` | AI model to use (the deep tier when `ZAI_MODEL_FAST` is set) |
 | `ZAI_MODEL_FAST` | `glm-4.5-flash` | Optional cheaper model for low-risk chunks; enables two-tier routing when different from `ZAI_MODEL` |
 | `ZAI_MODEL_ESCALATION` | `true` | Re-review fast-tier chunks with the deep model when they trip security signals |
