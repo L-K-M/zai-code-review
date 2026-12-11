@@ -279,7 +279,9 @@ Two safety nets sit on top:
 
 `ZAI_API_URL` can point the primary review requests at an HTTPS
 OpenAI-compatible Chat Completions endpoint. When it is empty, the action uses
-Z.ai as before. The configured URL must not contain embedded credentials.
+Z.ai as before. URLs containing username/password userinfo or a fragment are
+rejected. Do not place API keys or other secrets in the URL, including its
+query string; use `ZAI_API_KEY` instead.
 
 To keep model routing in GoodPrompt, create two enabled virtual models there,
 for example `review-initial` and `review-deep`, and give the reviewer a

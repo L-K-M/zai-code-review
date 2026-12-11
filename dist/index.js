@@ -1071,10 +1071,10 @@ function parsePrimaryApiUrl(value) {
   try {
     url = new URL(configured);
   } catch {
-    throw new Error('ZAI_API_URL must be an https URL without embedded credentials.');
+    throw new Error('ZAI_API_URL must be an https URL without username/password credentials or a fragment.');
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.hash)
-    throw new Error('ZAI_API_URL must be an https URL without embedded credentials.');
+    throw new Error('ZAI_API_URL must be an https URL without username/password credentials or a fragment.');
   return url.toString();
 }
 

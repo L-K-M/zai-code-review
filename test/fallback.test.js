@@ -29,14 +29,17 @@ describe('parsePrimaryApiUrl', () => {
     expect(parsePrimaryApiUrl('')).toBeUndefined();
     expect(parsePrimaryApiUrl(' https://prompt.goodvantage.cloud/v1/chat/completions '))
       .toBe('https://prompt.goodvantage.cloud/v1/chat/completions');
+    expect(parsePrimaryApiUrl('https://example.test/v1/chat/completions?region=eu'))
+      .toBe('https://example.test/v1/chat/completions?region=eu');
   });
 
   test.each([
     'http://prompt.goodvantage.cloud/v1/chat/completions',
     'https://user:secret@prompt.goodvantage.cloud/v1/chat/completions',
+    'https://prompt.goodvantage.cloud/v1/chat/completions#fragment',
     'not-a-url',
   ])('rejects an unsafe primary endpoint: %s', (url) => {
-    expect(() => parsePrimaryApiUrl(url)).toThrow('ZAI_API_URL must be an https URL without embedded credentials');
+    expect(() => parsePrimaryApiUrl(url)).toThrow('ZAI_API_URL must be an https URL without username/password credentials or a fragment');
   });
 });
 
