@@ -1,9 +1,9 @@
-name: AI Code Review with Z.ai
+name: GoodPrompt PR Review
 
 # Review pull requests with the last published action bundle.
 
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize]
 
 permissions:
@@ -14,6 +14,10 @@ jobs:
   review:
     name: Review
     runs-on: ubuntu-latest
+    # The base workflow has secrets; review only branches in this repository.
+    if: >-
+      ${{ github.event.pull_request.draft == false &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
     # Backstop only. The review step below carries the real budget and is
     # shorter, so it always fires first. That keeps running out of time a step
     # failure, which the reporting step can act on, and leaves "cancelled" to
@@ -26,29 +30,21 @@ jobs:
       - name: Code Review
         id: review
         timeout-minutes: 170
-        uses: L-K-M/zai-code-review@b44215f6c1b4fb7eeacad0756449d45b66f3c4ff # v0.0.16
+        uses: L-K-M/zai-code-review@9a678e2433169a4dbed43cd7970032504bd16a4c
         with:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          # Xiaomi MiMo v2.6 Pro reviews the low-risk chunks the classifier routes
-          # to the fast tier and deputizes for rate-limited deep chunks; GLM keeps
-          # deep routing and escalation, and glm-5.3-flash backs MiMo up. An empty
-          # MIMO_API_KEY secret keeps the fast tier on Z.ai.
-          FAST_API_KEY: ${{ secrets.MIMO_API_KEY }}
-          FAST_API_URL: https://token-plan-sgp.xiaomimimo.com/v1/chat/completions
-          FAST_MODEL: mimo-v2.6-pro
-          # StepFun step-5 is the last resort: it reviews only the chunks
-          # the providers above fail on (rate limits, outages, output limits). An
-          # empty STEPFUN_API_KEY secret disables the fallback.
-          FALLBACK_API_KEY: ${{ secrets.STEPFUN_API_KEY }}
-          FALLBACK_API_URL: https://api.stepfun.ai/step_plan/v1/chat/completions
-          FALLBACK_MODEL: step-5
-          ZAI_MODEL: ${{ vars.ZAI_MODEL || 'glm-5.3' }}
-          ZAI_MODEL_FAST: ${{ vars.ZAI_MODEL_FAST || 'glm-5.3-flash' }}
-          ZAI_REASONING_EFFORT: ${{ vars.ZAI_REASONING_EFFORT || 'high' }}
+          ZAI_API_KEY: ${{ secrets.GOODPROMPT_API_KEY }}
+          # Owner-approved GoodPrompt receives PR diffs and this gateway key.
+          # Verified at 9a678e24: ZAI_API_URL is the primary HTTPS endpoint.
+          # Recheck input behavior before changing the action pin or URL.
+          ZAI_API_URL: https://prompt.pyramid-deliveries.ch/v1/chat/completions
+          ZAI_MODEL: review-deep
+          ZAI_MODEL_FAST: review-initial
+          ZAI_STREAM_FAST: 'false'
           ZAI_MAX_OUTPUT_TOKENS: ${{ vars.ZAI_MAX_OUTPUT_TOKENS || '32768' }}
-          ZAI_REQUEST_TIMEOUT_SECONDS: ${{ vars.ZAI_REQUEST_TIMEOUT_SECONDS || '900' }}
+          # GoodPrompt allows 30 minutes per request; 31 adds network margin.
+          ZAI_REQUEST_TIMEOUT_SECONDS: ${{ vars.ZAI_REQUEST_TIMEOUT_SECONDS || '1860' }}
           ZAI_SYSTEM_PROMPT: ${{ vars.ZAI_SYSTEM_PROMPT || '' }}
-          ZAI_REVIEWER_NAME: ${{ vars.ZAI_REVIEWER_NAME || 'Z.ai Code Review' }}
+          ZAI_REVIEWER_NAME: GoodPrompt Code Review
           ZAI_THREAD_SIMILARITY_THRESHOLD: ${{ vars.ZAI_THREAD_SIMILARITY_THRESHOLD || '0.6' }}
           EXCLUDE_PATTERNS: ${{ vars.EXCLUDE_PATTERNS || '*.lock,package-lock.json,yarn.lock,pnpm-lock.yaml' }}
           MAX_DIFF_CHARS: ${{ vars.MAX_DIFF_CHARS || '0' }}
@@ -78,7 +74,7 @@ jobs:
 
           notice="${RUNNER_TEMP}/review-unfinished.md"
           {
-            echo "### Z.ai Code Review did not finish"
+            echo "### GoodPrompt Code Review did not finish"
             echo
             echo "The reviewer ${summary}, so this revision has no findings. Read the missing review as missing, not as a clean one."
             echo
@@ -86,7 +82,7 @@ jobs:
           } > "$notice"
 
           cat "$notice" >> "$GITHUB_STEP_SUMMARY"
-          echo "::error title=Z.ai review did not finish::The reviewer ${summary}. No findings were posted for this revision."
+          echo "::error title=GoodPrompt review did not finish::The reviewer ${summary}. No findings were posted for this revision."
 
           gh api --method POST \
             "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
