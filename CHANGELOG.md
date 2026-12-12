@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Non-streaming responses that stop at the output token limit are retried
   instead of being posted as complete reviews.
+- Forgejo workflow changes now route to the deep review tier, like GitHub
+  workflow changes.
 
 ## [0.0.17] - 2026-10-30
 

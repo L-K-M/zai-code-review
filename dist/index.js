@@ -2898,7 +2898,7 @@ const LABEL_TIER_ALIASES = { flash: 'fast' };
 
 // Whole-path rules. Order matters only for the logged reason.
 const DEEP_PATH_RULES = [
-  { pattern: /^\.github\//i, reason: 'CI/automation configuration' },
+  { pattern: /^\.(?:github|forgejo)\//i, reason: 'CI/automation configuration' },
   { pattern: /(^|\/)(scripts?|bin|tools?|ci|deploy|infra|terraform|k8s|helm|packaging)\//i, reason: 'automation or deployment path' },
   { pattern: /\.(sh|bash|zsh|ps1|bat|cmd)$/i, reason: 'shell script' },
   { pattern: /\.(pem|key|keystore|jks|p12|pfx|crt|cer|der|gpg|asc)$/i, reason: 'key or certificate material' },
