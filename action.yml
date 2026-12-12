@@ -16,6 +16,10 @@ inputs:
     description: "Optional cheaper model for low-risk chunks; when different from ZAI_MODEL, each chunk is routed by path risk"
     required: false
     default: ""
+  ZAI_STREAM_FAST:
+    description: "Stream fast-tier requests; set false for gateways whose fast model needs non-streaming JSON completions"
+    required: false
+    default: "true"
   ZAI_MODEL_ESCALATION:
     description: "Re-review fast-tier chunks with the deep model when they trip security signals (requires ZAI_MODEL_FAST)"
     required: false

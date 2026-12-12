@@ -302,6 +302,12 @@ sends `reasoning_effort` for recognized upstream model names, so virtual
 aliases use each selected provider's default reasoning setting. Keep the
 GoodPrompt API key in a repository secret.
 
+If the fast alias cannot complete streamed responses, set
+`ZAI_STREAM_FAST: 'false'`. Fast-tier requests then use JSON completions;
+deep-tier requests continue streaming. For non-streaming requests, the
+inactivity timeout covers the entire wait for the JSON response, so set
+`ZAI_REQUEST_TIMEOUT_SECONDS` above the gateway's request deadline.
+
 ### Fallback provider
 
 Set `FALLBACK_API_KEY`, `FALLBACK_API_URL` and `FALLBACK_MODEL` to an
@@ -383,6 +389,7 @@ For small PRs, all changes are sent in a single streaming API request. Larger PR
 | `ZAI_API_URL` | `https://prompt.goodvantage.cloud/v1/chat/completions` | Optional HTTPS Chat Completions endpoint for primary reviews; empty uses Z.ai. Keep the matching API key in a secret. |
 | `ZAI_MODEL` | `glm-5.3` | AI model to use (the deep tier when `ZAI_MODEL_FAST` is set) |
 | `ZAI_MODEL_FAST` | `glm-4.5-flash` | Optional cheaper model for low-risk chunks; enables two-tier routing when different from `ZAI_MODEL` |
+| `ZAI_STREAM_FAST` | `true` | Set `false` to request non-streaming JSON completions for fast-tier chunks only |
 | `ZAI_MODEL_ESCALATION` | `true` | Re-review fast-tier chunks with the deep model when they trip security signals |
 | `FALLBACK_API_URL` | `https://token-plan-sgp.xiaomimimo.com/v1/chat/completions` | OpenAI-compatible fallback provider for chunks Z.ai fails on; pass `FALLBACK_API_KEY` from a secret |
 | `FALLBACK_MODEL` | `mimo-v2.6-pro` | Fallback provider model |

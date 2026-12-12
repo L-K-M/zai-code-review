@@ -156,6 +156,31 @@ describe('parseFastProvider', () => {
 describe('reviewChunkWithFallbacks', () => {
   const chunk = { chunkIndex: 0, chunkFiles: [] };
 
+  test('keeps the outage fallback streaming after a non-streaming fast attempt', async () => {
+    const calls = [];
+    const reviewChunk = jest.fn(async args => {
+      calls.push({ model: args.model, stream: args.apiOptions.stream });
+      if (args.model === 'review-initial') throw httpError(500);
+      return { index: args.chunkIndex, rawReview: 'fallback review', success: true };
+    });
+    const outcome = await reviewChunkWithFallbacks({
+      chunk,
+      primary: {
+        model: 'review-initial', tier: 'fast', provider: 'zai', apiKey: 'key',
+        apiOptions: { stream: false },
+      },
+      fallback: FALLBACK,
+      label: 'Chunk 1/1',
+      reviewChunk,
+    });
+
+    expect(outcome.result.rawReview).toBe('fallback review');
+    expect(calls).toEqual([
+      { model: 'review-initial', stream: false },
+      { model: FALLBACK.model, stream: true },
+    ]);
+  });
+
   test('returns the routed Z.ai review without other attempts', async () => {
     const { reviewChunk, calls } = fakeReviewer({ 'glm-5.3': 'deep review' });
     const outcome = await reviewChunkWithFallbacks({ chunk, primary: primary(), fallback: FALLBACK, label: 'Chunk 1/1', reviewChunk });

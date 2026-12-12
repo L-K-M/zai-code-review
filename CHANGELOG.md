@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `ZAI_STREAM_FAST: 'false'` requests non-streaming JSON completions for the
+  fast review tier when a gateway cannot complete streamed responses. The
+  deep tier and the default behavior remain streaming.
+
+### Fixed
+- Non-streaming responses that stop at the output token limit are retried
+  instead of being posted as complete reviews.
+- Forgejo workflow changes now route to the deep review tier, like GitHub
+  workflow changes.
+
 ## [0.0.17] - 2026-10-30
 
 ### Fixed

@@ -581,7 +581,7 @@ function buildZaiRequestBody(model, systemPrompt, prompt, apiOptions = {}) {
         content: prompt,
       },
     ],
-    stream: true,
+    stream: apiOptions.stream !== false,
     max_tokens: maxOutputTokens,
   };
 
@@ -666,7 +666,8 @@ function sendChatCompletion(apiKey, model, systemPrompt, prompt, apiOptions = {}
   return new Promise((resolve, reject) => {
     const requestStartedAt = Date.now();
     const requestTimeoutMs = apiOptions.requestTimeoutMs || DEFAULT_REQUEST_TIMEOUT_MS;
-    const body = JSON.stringify(buildZaiRequestBody(model, systemPrompt, prompt, apiOptions));
+    const requestBody = buildZaiRequestBody(model, systemPrompt, prompt, apiOptions);
+    const body = JSON.stringify(requestBody);
     const url = new URL(apiOptions.endpoint || ZAI_API_URL);
     const options = {
       hostname: url.hostname,
@@ -674,7 +675,7 @@ function sendChatCompletion(apiKey, model, systemPrompt, prompt, apiOptions = {}
       path: `${url.pathname}${url.search}`,
       method: 'POST',
       headers: {
-        'Accept': 'text/event-stream',
+        'Accept': requestBody.stream ? 'text/event-stream' : 'application/json',
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`,
         'Content-Length': Buffer.byteLength(body),
@@ -770,10 +771,25 @@ function sendChatCompletion(apiKey, model, systemPrompt, prompt, apiOptions = {}
           reject(new Error(`${ERR_PREFIX}Invalid JSON response.`));
           return;
         }
-        const content = parsed.choices?.[0]?.message?.content;
+        if (parsed.error) {
+          reject(new Error(`${ERR_PREFIX}Request failed.`));
+          return;
+        }
+        const choice = parsed.choices?.[0];
+        if (choice?.finish_reason === 'length') {
+          const error = new Error(`${ERR_PREFIX}Output token limit reached before the review completed.`);
+          error.code = 'ZAI_OUTPUT_LIMIT';
+          reject(error);
+          return;
+        }
+        const content = choice?.message?.content;
         if (!content) {
           reject(new Error(`${ERR_PREFIX}Empty response body.`));
         } else {
+          core?.info(
+            `Z.ai JSON completed in ${Date.now() - requestStartedAt}ms, `
+              + `${content.length} review chars, finish ${choice.finish_reason || 'unknown'}.`
+          );
           resolve(content);
         }
       });
@@ -1187,7 +1203,12 @@ async function reviewChunkWithFallbacks({
       tier: FALLBACK_TIER,
       provider: 'fallback',
       apiKey: fallback.apiKey,
-      apiOptions: { ...primary.apiOptions, endpoint: fallback.apiUrl, errorPrefix: FALLBACK_ERR_PREFIX },
+      apiOptions: {
+        ...primary.apiOptions,
+        endpoint: fallback.apiUrl,
+        errorPrefix: FALLBACK_ERR_PREFIX,
+        stream: true,
+      },
     }]
     : [];
   // While Z.ai is rate-limited, a deputy on another provider is promoted
@@ -1573,6 +1594,12 @@ async function run() {
   const deepModel = core.getInput('ZAI_MODEL') || 'glm-4.7';
   const fastModel = (core.getInput('ZAI_MODEL_FAST') || '').trim();
   const twoTierRouting = !!fastModel && fastModel !== deepModel;
+  const fastStreamInput = (core.getInput('ZAI_STREAM_FAST') || 'true').trim().toLowerCase();
+  if (!['true', 'false'].includes(fastStreamInput)) {
+    core.setFailed('ZAI_STREAM_FAST must be true or false.');
+    return;
+  }
+  const fastStream = fastStreamInput === 'true';
   const modelEscalation = twoTierRouting
     && (core.getInput('ZAI_MODEL_ESCALATION') || 'true').trim().toLowerCase() !== 'false';
   const systemPrompt = core.getInput('ZAI_SYSTEM_PROMPT');
@@ -1625,6 +1652,7 @@ async function run() {
     requestTimeoutMs: requestTimeoutSeconds * 1000,
     endpoint: parsePrimaryApiUrl(core.getInput('ZAI_API_URL')),
   };
+  const fastTierApiOptions = { ...apiOptions, stream: fastStream };
   const fallbackApiKey = core.getInput('FALLBACK_API_KEY');
   if (fallbackApiKey.trim()) {
     core.setSecret(fallbackApiKey.trim());
@@ -1651,7 +1679,7 @@ async function run() {
     core.warning('FAST_API_KEY is set, but two-tier model routing is not enabled; the fast provider is ignored.');
   }
   const fastApiOptions = fastProvider
-    ? { ...apiOptions, endpoint: fastProvider.apiUrl, errorPrefix: FAST_ERR_PREFIX }
+    ? { ...fastTierApiOptions, endpoint: fastProvider.apiUrl, errorPrefix: FAST_ERR_PREFIX }
     : null;
   const token = core.getInput('GITHUB_TOKEN');
   core.setSecret(token);
@@ -1791,10 +1819,13 @@ async function run() {
       skippedFiles: limited.skippedFiles,
     }),
   ].filter(Boolean).join('\n\n');
+  const streamModeDescription = twoTierRouting
+    ? `deep streaming and fast ${fastStream ? 'streaming' : 'non-streaming'}`
+    : 'streaming';
   core.info(
     `Processing ${reviewFiles.length} file(s) in ${chunks.length} chunk(s) with `
       + `${reasoningEffort} reasoning, ${maxOutputTokens} max output tokens, `
-      + `${maxChunkSize} max patch characters, streaming enabled, and a `
+      + `${maxChunkSize} max patch characters, ${streamModeDescription}, and a `
       + `${requestTimeoutSeconds}s inactivity timeout.`
   );
   if (splitFiles.size > 0) {
@@ -1832,7 +1863,7 @@ async function run() {
     const fastProviderAttempt = fastProvider
       ? { model: fastProvider.model, apiKey: fastProvider.apiKey, apiOptions: fastApiOptions, provider: 'fast' }
       : null;
-    const zaiFastAttempt = { model: fastModel, apiKey, apiOptions, provider: 'zai' };
+    const zaiFastAttempt = { model: fastModel, apiKey, apiOptions: fastTierApiOptions, provider: 'zai' };
     // Every FAST_REPROBE_EVERY-th fast chunk restores the provider as primary
     // for one probe; an answer clears the latch, another failure just demotes
     // it again, so a transient 429 never costs the rest of the run.
@@ -1840,7 +1871,8 @@ async function run() {
     const providerHealthy = !!fastProviderAttempt && (!fastUnavailable || probeFast);
     const onZai = !(tier === 'fast' && providerHealthy);
     const primary = onZai
-      ? { ...zaiFastAttempt, model: tier === 'deep' ? deepModel : fastModel, tier }
+      ? { ...zaiFastAttempt, model: tier === 'deep' ? deepModel : fastModel,
+        apiOptions: tier === 'deep' ? apiOptions : fastTierApiOptions, tier }
       : { ...fastProviderAttempt, tier };
     const deputy = providerHealthy ? fastProviderAttempt : zaiFastAttempt;
 

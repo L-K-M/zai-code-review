@@ -49,6 +49,14 @@ describe('ModelRouter', () => {
       expect(result.reasons[0]).toContain('.github/workflows/release.yml');
     });
 
+    it('routes Forgejo workflow changes to deep', () => {
+      const result = ModelRouter.classifyChunk([
+        { filename: '.forgejo/workflows/review.yml', patch: '+x' },
+      ]);
+      expect(result.tier).toBe('deep');
+      expect(result.reasons[0]).toContain('.forgejo/workflows/review.yml');
+    });
+
     it('routes shell scripts and automation paths to deep', () => {
       for (const filename of ['scripts/release.sh', 'deploy/apply.sh', 'bin/install.bash']) {
         expect(ModelRouter.classifyChunk([{ filename, patch: '+x' }]).tier).toBe('deep');
